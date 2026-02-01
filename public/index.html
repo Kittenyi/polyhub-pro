@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PolyHub Pro — 聪明钱监控</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; }
+    :root, [data-theme="dark"] {
+      --bg: #0d0d0f;
+      --surface: #141419;
+      --surface-elevated: #1a1a21;
+      --border: #252530;
+      --text: #f0f0f2;
+      --textMuted: #8b8b9a;
+      --accent: #00d4aa;
+      --accentHover: #2ee4c4;
+      --accentMuted: rgba(0, 212, 170, 0.15);
+      --positive: #00d4aa;
+      --negative: #ff5c5c;
+      --tabActive: #1a1a21;
+      --tableRowHover: rgba(255, 255, 255, 0.03);
+      --radius: 8px;
+      --radius-sm: 6px;
+    }
+    [data-theme="light"] {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-elevated: #ffffff;
+      --border: #e5e5ea;
+      --text: #1c1c1e;
+      --textMuted: #636366;
+      --accent: #00a884;
+      --accentHover: #00c49a;
+      --accentMuted: rgba(0, 168, 132, 0.1);
+      --positive: #00a884;
+      --negative: #ff3b30;
+      --tabActive: #f5f5f7;
+      --tableRowHover: rgba(0, 0, 0, 0.02);
+      --radius: 8px;
+      --radius-sm: 6px;
+    }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      font-size: 13px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    .app {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .logo {
+      font-weight: 700;
+      font-size: 18px;
+      letter-spacing: -0.02em;
+      color: var(--text);
+    }
+    .logo span { color: var(--accent); }
+    .header-actions { display: flex; align-items: center; gap: 12px; }
+    .connect-wallet-wrap { position: relative; }
+    .connect-wallet-btn {
+      padding: 8px 16px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .connect-wallet-btn:hover {
+      background: var(--tabActive);
+      border-color: var(--textMuted);
+      color: var(--text);
+    }
+    .connect-wallet-btn.connected {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .connect-dropdown {
+      display: none;
+      position: absolute;
+      top: 100%;
+      right: 0;
+      margin-top: 6px;
+      min-width: 200px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+      z-index: 100;
+      padding: 6px 0;
+    }
+    .connect-wallet-wrap.open .connect-dropdown { display: block; }
+    .connect-dropdown-item {
+      display: block;
+      width: 100%;
+      padding: 10px 16px;
+      background: none;
+      border: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .connect-dropdown-item:hover:not(.disabled) { background: var(--tabActive); color: var(--accent); }
+    .connect-dropdown-item.disabled { color: var(--textMuted); cursor: not-allowed; }
+    .connect-dropdown-item + .connect-dropdown-item { border-top: 1px solid var(--border); }
+    .connect-connected {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .connect-connected .addr {
+      font-size: 12px;
+      font-family: ui-monospace, monospace;
+      color: var(--accent);
+      max-width: 140px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .connect-connected .btn-disconnect {
+      padding: 4px 10px;
+      font-size: 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--textMuted);
+      cursor: pointer;
+      border-radius: 4px;
+      font-family: inherit;
+    }
+    .connect-connected .btn-disconnect:hover { color: var(--negative); border-color: var(--negative); }
+    .btn-refresh {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius-sm);
+      color: #0d0d0f;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.2s;
+    }
+    .btn-refresh:hover { background: var(--accentHover); }
+    .btn-refresh:disabled { opacity: 0.7; cursor: not-allowed; }
+    .btn-refresh svg { width: 18px; height: 18px; }
+    .lang-switcher { display: flex; align-items: center; gap: 2px; }
+    .lang-btn {
+      padding: 6px 10px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--textMuted);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+      transition: color 0.15s, border-color 0.15s, background 0.15s;
+    }
+    .lang-btn:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+    .lang-btn:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; margin-left: -1px; }
+    .lang-btn:hover { color: var(--text); border-color: var(--textMuted); }
+    .lang-btn.active { background: var(--accentMuted); color: var(--accent); border-color: var(--accent); }
+    .btn {
+      padding: 8px 16px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .btn:hover {
+      background: var(--tabActive);
+      border-color: var(--textMuted);
+      color: var(--text);
+    }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0d0d0f;
+    }
+    .btn.primary:hover {
+      background: var(--accentHover);
+      border-color: var(--accentHover);
+      color: #0d0d0f;
+    }
+    .tabs {
+      display: flex;
+      gap: 4px;
+      padding: 0 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .tab {
+      padding: 14px 20px;
+      background: transparent;
+      border: none;
+      color: var(--textMuted);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 500;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      transition: color 0.15s, background 0.15s;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active {
+      color: var(--accent);
+      border-bottom-color: var(--accent);
+      background: var(--accentMuted);
+    }
+    .category-desc {
+      padding: 10px 24px;
+      background: var(--surface);
+      color: var(--textMuted);
+      font-size: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .main {
+      flex: 1;
+      overflow: auto;
+      padding: 24px;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+    .table-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    .table th {
+      text-align: left;
+      padding: 14px 16px;
+      background: var(--surface-elevated);
+      color: var(--textMuted);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid var(--border);
+    }
+    .table td {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      font-size: 13px;
+    }
+    .table tbody tr {
+      transition: background 0.12s;
+    }
+    .table tbody tr:hover { background: var(--tableRowHover); }
+    .table tbody tr:last-child td { border-bottom: none; }
+    .col-rank { width: 52px; }
+    .col-wallet { width: 180px; max-width: 200px; }
+    .wallet-cell { display: flex; flex-direction: column; gap: 4px; }
+    .wallet-cell-top { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+    .wallet-cell-badge { display: block; margin-top: 2px; }
+    .col-sub { width: 140px; }
+    .col-pnl { width: 80px; }
+    .col-win { width: 72px; }
+    .col-last { width: 180px; }
+    .col-time { width: 100px; }
+    .col-attribution { width: auto; min-width: 240px; }
+    .th-sort { cursor: pointer; user-select: none; white-space: nowrap; }
+    .th-sort:hover { color: var(--accent); }
+    .th-sort .sort-indicator { margin-left: 4px; opacity: 0.6; font-size: 10px; }
+    .th-sort.active .sort-indicator { opacity: 1; color: var(--accent); }
+    .wallet-link {
+      color: var(--accent);
+      font-weight: 500;
+      text-decoration: none;
+    }
+    .wallet-link:hover { color: var(--accentHover); text-decoration: underline; }
+    .whale-badge { display: inline-block; font-size: 10px; color: var(--accent); background: var(--border); padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+    .pnl { font-variant-numeric: tabular-nums; font-weight: 500; }
+    .pnl.positive { color: var(--positive); }
+    .pnl.negative { color: var(--negative); }
+    .loading {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 320px;
+      color: var(--textMuted);
+    }
+    .loading::after {
+      content: '';
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .empty {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--textMuted);
+      font-size: 14px;
+    }
+    .trending-section {
+      padding: 16px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .trending-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--textMuted);
+      margin-bottom: 4px;
+      letter-spacing: 0.02em;
+    }
+    .trending-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+    }
+    .trending-item {
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 500;
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--accentMuted);
+      border: 1px solid transparent;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .trending-item:hover {
+      color: var(--accentHover);
+      background: rgba(0, 212, 170, 0.2);
+      border-color: var(--border);
+    }
+    .trending-item span.vol {
+      color: var(--textMuted);
+      font-size: 11px;
+      font-weight: 400;
+      margin-left: 6px;
+    }
+    .trending-item .trend-arrow {
+      margin-left: 6px;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .trending-item .trend-arrow.up { color: var(--positive); }
+    .trending-item .trend-arrow.down { color: var(--negative); }
+    .trending-desc { font-size: 11px; color: var(--textMuted); margin-bottom: 10px; opacity: 0.9; }
+    .trending-meta { font-size: 11px; color: var(--textMuted); margin-top: 8px; }
+    .last-trade-filter {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .filter-label { font-size: 12px; color: var(--textMuted); font-weight: 500; }
+    .filter-options { display: flex; gap: 4px; }
+    .filter-btn {
+      padding: 6px 12px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--textMuted);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 12px;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .filter-btn:hover { color: var(--text); border-color: var(--textMuted); }
+    .filter-btn.active { color: var(--accent); border-color: var(--accent); background: var(--accentMuted); }
+    .filter-hint { font-size: 11px; color: var(--textMuted); }
+    .attribution-cell { display: flex; flex-direction: column; gap: 4px; }
+    .attribution-text { margin: 0; }
+    .determination-link { font-size: 11px; color: var(--accent); cursor: pointer; margin-top: 2px; }
+    .determination-link:hover { text-decoration: underline; }
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 1000;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.show { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      max-width: 480px;
+      width: 100%;
+      max-height: 85vh;
+      overflow: auto;
+      padding: 20px;
+    }
+    .modal-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: var(--text); }
+    .modal-body { font-size: 12px; color: var(--textMuted); line-height: 1.6; white-space: pre-wrap; }
+    .modal-body p { margin: 0 0 8px 0; }
+    .modal-close { margin-top: 16px; padding: 8px 16px; background: var(--accent); border: none; color: #0d0d0f; cursor: pointer; font-family: inherit; font-size: 12px; border-radius: var(--radius-sm); }
+    .modal-close:hover { opacity: 0.9; }
+    .modal-box.user-analysis-box { max-width: 560px; }
+    .user-analysis-header { margin-bottom: 16px; }
+    .user-analysis-identity { font-size: 16px; font-weight: 600; color: var(--text); margin-bottom: 4px; }
+    .user-analysis-address { font-size: 11px; color: var(--textMuted); font-family: monospace; word-break: break-all; }
+    .user-analysis-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 16px; }
+    .user-analysis-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 10px 12px; }
+    .user-analysis-card-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--textMuted); margin-bottom: 4px; }
+    .user-analysis-card-value { font-size: 13px; font-weight: 600; color: var(--text); }
+    .user-analysis-card-desc { font-size: 11px; color: var(--textMuted); margin-top: 2px; }
+    .user-analysis-links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .user-analysis-links a { font-size: 12px; color: var(--accent); text-decoration: none; }
+    .user-analysis-links a:hover { text-decoration: underline; }
+    .analysis-link { font-size: 11px; color: var(--accent); cursor: pointer; margin-left: 6px; }
+    .analysis-link:hover { text-decoration: underline; }
+    .settings-section { margin-bottom: 16px; }
+    .settings-section-title { font-size: 12px; font-weight: 600; color: var(--textMuted); margin-bottom: 8px; }
+    .settings-theme-options { display: flex; flex-wrap: wrap; gap: 8px; }
+    .settings-theme-option {
+      padding: 8px 14px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      color: var(--textMuted);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: var(--radius-sm);
+      transition: background 0.15s, color 0.15s, border-color 0.15s;
+    }
+    .settings-theme-option:hover { color: var(--text); border-color: var(--textMuted); }
+    .settings-theme-option.active { color: var(--accent); border-color: var(--accent); background: var(--accentMuted); }
+    .settings-note { font-size: 11px; color: var(--textMuted); margin-top: 12px; line-height: 1.5; }
+    .stats-row {
+      display: flex;
+      gap: 16px;
+      padding: 16px 24px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .stat-card {
+      flex: 1;
+      min-width: 160px;
+      max-width: 280px;
+      background: var(--surface-elevated);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .stat-card-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--textMuted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 8px;
+    }
+    .stat-card-value {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+    .stat-card-meta { font-size: 10px; color: var(--textMuted); margin-top: 6px; }
+    .stat-diff {
+      font-size: 14px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .stat-diff.up { color: var(--positive); }
+    .stat-diff.down { color: var(--negative); }
+    .sentiment-gauge-wrap {
+      margin-top: 8px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .sentiment-gauge {
+      flex: 1;
+      height: 10px;
+      background: var(--border);
+      border-radius: 5px;
+      overflow: hidden;
+      display: flex;
+    }
+    .sentiment-gauge-fill {
+      height: 100%;
+      border-radius: 5px;
+      transition: width 0.3s ease;
+    }
+    .sentiment-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--textMuted);
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <span class="logo">PolyHub <span>Pro</span></span>
+      <div class="header-actions">
+        <div class="connect-wallet-wrap" id="connect-wallet-wrap">
+          <button type="button" class="connect-wallet-btn" id="btn-connect-wallet" aria-haspopup="true" aria-expanded="false" data-i18n="connectWallet">连接钱包</button>
+          <div class="connect-dropdown" id="connect-dropdown" role="menu">
+            <button type="button" class="connect-dropdown-item" role="menuitem" data-wallet="metamask">MetaMask</button>
+            <button type="button" class="connect-dropdown-item" role="menuitem" data-wallet="okx">OKX Wallet</button>
+            <button type="button" class="connect-dropdown-item" role="menuitem" data-wallet="binance" data-i18n="binanceWallet">币安钱包</button>
+            <button type="button" class="connect-dropdown-item" role="menuitem" data-wallet="bitget">Bitget Wallet</button>
+            <button type="button" class="connect-dropdown-item disabled" role="menuitem" data-wallet="email" data-i18n="emailLoginComing">邮箱登录（即将推出）</button>
+          </div>
+        </div>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang="zh" id="btn-lang-zh">中文</button>
+          <button type="button" class="lang-btn" data-lang="en" id="btn-lang-en">English</button>
+        </div>
+        <button type="button" class="btn" id="btn-settings" data-i18n="settings" title="设置">设置</button>
+        <button type="button" class="btn-refresh" id="btn-sync" aria-label="同步快照">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 4v6h-6"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        </button>
+      </div>
+    </header>
+    <section class="stats-row" id="stats-row">
+      <div class="stat-card">
+        <div class="stat-card-label" data-i18n="statVolume">24h 总成交额</div>
+        <div class="stat-card-value" id="stat-volume">—</div>
+        <div class="stat-card-meta" id="stat-volume-meta" data-i18n="statVolumeMeta">反映当前市场热度</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label" data-i18n="statMarkets">目前存在的预测事件</div>
+        <div class="stat-card-value" id="stat-markets">—</div>
+        <div class="stat-card-meta" id="stat-markets-meta"></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label" data-i18n="statNewCount">24h 新增议题数</div>
+        <div class="stat-card-value" id="stat-new-count">—</div>
+        <div class="stat-card-meta" id="stat-new-count-meta" data-i18n="statNewCountMeta">反映平台上新速度</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-card-label" data-i18n="statSentiment">情绪指标</div>
+        <div class="stat-card-value" id="stat-sentiment-value">—</div>
+        <div class="sentiment-gauge-wrap">
+          <div class="sentiment-gauge" id="sentiment-gauge">
+            <div class="sentiment-gauge-fill" id="sentiment-gauge-fill"></div>
+          </div>
+        </div>
+        <div class="sentiment-labels">
+          <span data-i18n="sentimentPanic">恐慌</span>
+          <span data-i18n="sentimentOptimism">乐观</span>
+        </div>
+      </div>
+    </section>
+    <section class="trending-section" id="trending-section">
+      <div class="trending-title" data-i18n="trendingTitle">热钱都在玩什么？</div>
+      <div class="trending-desc" data-i18n="trendingDesc">精确到具体预测事件 · 仅展示深度≥1万美金</div>
+      <div class="trending-list" id="trending-list"></div>
+      <div class="trending-meta" id="trending-meta" data-i18n="trendingMetaBase">每2分钟更新 · 趋势对比半小时前</div>
+    </section>
+    <nav class="tabs" id="tabs"></nav>
+    <div class="category-desc" id="category-desc" style="display:none;"></div>
+    <main class="main">
+      <div class="last-trade-filter" id="last-trade-filter">
+        <span class="filter-label" data-i18n="filterLabel">最近成交：</span>
+        <div class="filter-options" role="group" aria-label="按成交价格筛选">
+          <button type="button" class="filter-btn active" data-filter="all" data-i18n="filterAll">全部</button>
+          <button type="button" class="filter-btn" data-filter="lt05">&lt;0.5</button>
+          <button type="button" class="filter-btn" data-filter="mid">0.5~0.9</button>
+          <button type="button" class="filter-btn" data-filter="gt09">&gt;0.9</button>
+        </div>
+        <span class="filter-hint" data-i18n="filterHint">已自动过滤无博弈空间成交（&gt;0.95 或 ≥0.98）</span>
+      </div>
+      <div class="table-wrap">
+        <table class="table" id="table">
+          <thead>
+            <tr>
+              <th class="col-rank th-sort" data-sort-key="rank" role="button" tabindex="0"><span data-i18n="thRank">#</span> <span class="sort-indicator" aria-hidden="true"></span></th>
+              <th class="col-wallet"><span data-i18n="thWallet">钱包</span></th>
+              <th class="col-sub th-sort" data-sort-key="subMarket" role="button" tabindex="0"><span data-i18n="thSubMarket">主攻子市场</span> <span class="sort-indicator" aria-hidden="true"></span></th>
+              <th class="col-pnl th-sort" data-sort-key="pnl1d" role="button" tabindex="0"><span data-i18n="thPnl1d">1D 收益</span> <span class="sort-indicator" aria-hidden="true"></span></th>
+              <th class="col-pnl th-sort" data-sort-key="pnl7d" role="button" tabindex="0"><span data-i18n="thPnl7d">7D 收益</span> <span class="sort-indicator" aria-hidden="true"></span></th>
+              <th class="col-win th-sort" data-sort-key="winRate" role="button" tabindex="0"><span data-i18n="thWinRate">胜率</span> <span class="sort-indicator" aria-hidden="true"></span></th>
+              <th class="col-last"><span data-i18n="thLastTrade">最近成交</span></th>
+              <th class="col-time th-sort" data-sort-key="lastTradeTime" role="button" tabindex="0"><span data-i18n="thTime">时间</span> <span class="sort-indicator" aria-hidden="true"></span></th>
+              <th class="col-attribution"><span data-i18n="thAttribution">归因分析</span></th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="loading" id="loading" style="display:none;"></div>
+      <div class="empty" id="empty" style="display:none;" data-i18n="noData">暂无数据</div>
+    </main>
+    <div class="modal-overlay" id="determination-modal" aria-hidden="true">
+      <div class="modal-box">
+        <div class="modal-title" id="determination-modal-title" data-i18n="determinationTitle">判定逻辑</div>
+        <div class="modal-body" id="determination-modal-body"></div>
+        <button type="button" class="modal-close" id="determination-modal-close" data-i18n="close">关闭</button>
+      </div>
+    </div>
+    <div class="modal-overlay" id="user-analysis-modal" aria-hidden="true">
+      <div class="modal-box user-analysis-box">
+        <div class="modal-title" data-i18n="userAnalysisTitle">用户分析</div>
+        <div id="user-analysis-content">
+          <div class="user-analysis-header">
+            <div class="user-analysis-identity" id="user-analysis-identity">—</div>
+            <div class="user-analysis-address" id="user-analysis-address">—</div>
+          </div>
+          <div class="user-analysis-grid" id="user-analysis-grid"></div>
+          <div class="user-analysis-links" id="user-analysis-links"></div>
+        </div>
+        <button type="button" class="modal-close" id="user-analysis-modal-close" data-i18n="close">关闭</button>
+      </div>
+    </div>
+    <div class="modal-overlay" id="settings-modal" aria-hidden="true">
+      <div class="modal-box" id="settings-modal-box">
+        <div class="modal-title" data-i18n="settingsTitle">设置</div>
+        <div class="settings-section">
+          <div class="settings-section-title" data-i18n="appearance">外观</div>
+          <div class="settings-theme-options" role="group" aria-label="主题">
+            <button type="button" class="settings-theme-option" data-theme="dark" id="settings-theme-dark" data-i18n="themeDark">夜间模式</button>
+            <button type="button" class="settings-theme-option" data-theme="light" id="settings-theme-light" data-i18n="themeLight">白天模式</button>
+            <button type="button" class="settings-theme-option" data-theme="system" id="settings-theme-system" data-i18n="themeSystem">跟随系统</button>
+          </div>
+        </div>
+        <div class="settings-note" data-i18n="settingsNote">点击顶部刷新图标可手动刷新四大领域排行榜，从 Polymarket 拉取最新榜单数据。</div>
+        <button type="button" class="modal-close" id="settings-modal-close" data-i18n="close">关闭</button>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      const POLYMARKET_PROFILE = 'https://polymarket.com/profile';
+      const THEME_KEY = 'polyhub-theme';
+      const WALLET_KEY = 'polyhub-wallet';
+      const LANG_KEY = 'polyhub-lang';
+      const translations = {
+        zh: {
+          title: 'PolyHub Pro — 聪明钱监控',
+          connectWallet: '连接钱包',
+          disconnect: '断开',
+          binanceWallet: '币安钱包',
+          emailLoginComing: '邮箱登录（即将推出）',
+          comingSoon: '即将推出',
+          settings: '设置',
+          syncSnapshot: '手动刷新排行榜数据，从 Polymarket 拉取最新榜单',
+          statVolume: '24h 总成交额',
+          statMarkets: '目前存在的预测事件',
+          statNewCount: '24h 新增议题数',
+          statSentiment: '情绪指标',
+          statVolumeMeta: '反映当前市场热度',
+          statVolumeMetaHourly: '每小时更新 · 反映当前市场热度',
+          statMarketsUpdated: '更新于',
+          statNewCountMeta: '反映平台上新速度',
+          sentimentPanic: '恐慌',
+          sentimentOptimism: '乐观',
+          trendingTitle: '热钱都在玩什么？',
+          trendingDesc: '精确到具体预测事件 · 仅展示深度≥1万美金',
+          trendingMetaBase: '每2分钟更新 · 趋势对比半小时前',
+          trendingMetaUpdate: '上次更新',
+          trendingMetaBaseline: '对比基准',
+          trendUp: '较半小时前增加',
+          trendDown: '较半小时前减少',
+          noData: '暂无数据',
+          filterLabel: '最近成交：',
+          filterByPrice: '按成交价格筛选',
+          filterAll: '全部',
+          filterHint: '已自动过滤无博弈空间成交（>0.95 或 ≥0.98）',
+          thRank: '#',
+          thWallet: '钱包',
+          thSubMarket: '主攻子市场',
+          thPnl1d: '1D 收益',
+          thPnl7d: '7D 收益',
+          thWinRate: '胜率',
+          thLastTrade: '最近成交',
+          thTime: '时间',
+          thAttribution: '归因分析',
+          sortByRank: '按排名排序',
+          sortBySubMarket: '按主攻子市场排序',
+          sortByPnl1d: '按 1D 收益排序',
+          sortByPnl7d: '按 7D 收益排序',
+          sortByWinRate: '按胜率排序',
+          sortByTime: '按时间排序',
+          analysis: '分析',
+          viewDetails: '查看详情',
+          whaleBadge: '大户',
+          determinationTitle: '判定逻辑',
+          close: '关闭',
+          userAnalysisTitle: '用户分析',
+          userAnalysisWhale: '大户',
+          userAnalysisWhaleYes: '是',
+          userAnalysisWhaleNo: '否',
+          userAnalysisWhaleReason: '未达单笔≥$1k、持仓≥$10k 或单笔占池≥5%',
+          userAnalysisPortfolio: '持仓总价值',
+          userAnalysisPortfolioDesc: 'Polymarket 持仓估值（USDC）',
+          userAnalysisLastTrade: '最近成交',
+          userAnalysisLastTradeDesc: '最近一笔交易',
+          userAnalysisWinPnl: '胜率 / 1D / 7D',
+          userAnalysisWinPnlDesc: '历史胜率与近期收益',
+          userAnalysisSubMarket: '主攻子市场',
+          userAnalysisSubMarketDesc: '基于交易标的推断',
+          userAnalysisTag: '归因标签',
+          userAnalysisTagDesc: '点击「查看详情」看完整归因',
+          linkPolymarket: '在 Polymarket 查看',
+          linkHashdive: '在 Hashdive 深度分析',
+          settingsTitle: '设置',
+          appearance: '外观',
+          themeDark: '夜间模式',
+          themeLight: '白天模式',
+          themeSystem: '跟随系统',
+          themeLabel: '主题',
+          settingsNote: '点击顶部刷新图标可手动刷新四大领域排行榜，从 Polymarket 拉取最新榜单数据。',
+          statComparedPrevDay: '较前一日同一时刻',
+          determinationAttributionLabel: '归因判定：',
+          determinationEvidenceHeading: '判定逻辑（证据链）',
+          determinationDataRange: '数据范围：最近 ',
+          determinationTradesSuffix: ' 笔交易',
+          determinationFocusLabel: '主攻子市场：「',
+          determinationMatchMid: '」，匹配 ',
+          determinationTimesSuffix: ' 次',
+          determinationSubMarketsLabel: '各子市场匹配：',
+          determinationWinRateLabel: '胜率：',
+          determinationPnl1dLabel: '1D 收益：',
+          determinationFallback: '本行归因由列表位置与领域模板池匹配得出，未使用交易数据推断。',
+        },
+        en: {
+          title: 'PolyHub Pro — Smart Money',
+          connectWallet: 'Connect Wallet',
+          disconnect: 'Disconnect',
+          binanceWallet: 'Binance Wallet',
+          emailLoginComing: 'Email (Coming Soon)',
+          comingSoon: 'Coming Soon',
+          settings: 'Settings',
+          syncSnapshot: 'Refresh leaderboard from Polymarket',
+          statVolume: '24h Volume',
+          statMarkets: 'Active Markets',
+          statNewCount: '24h New Events',
+          statSentiment: 'Sentiment',
+          statVolumeMeta: 'Market activity',
+          statVolumeMetaHourly: 'Hourly · Market activity',
+          statMarketsUpdated: 'Updated',
+          statNewCountMeta: 'New event rate',
+          sentimentPanic: 'Fear',
+          sentimentOptimism: 'Greed',
+          trendingTitle: 'What\'s Hot?',
+          trendingDesc: 'Specific events · Depth ≥$10k',
+          trendingMetaBase: 'Every 2 min · vs 30 min ago',
+          trendingMetaUpdate: 'Updated',
+          trendingMetaBaseline: 'Baseline',
+          trendUp: 'Up vs 30 min ago',
+          trendDown: 'Down vs 30 min ago',
+          noData: 'No data',
+          filterLabel: 'Last trade:',
+          filterByPrice: 'Filter by price',
+          filterAll: 'All',
+          filterHint: 'Auto-filtered: no edge (>0.95 or ≥0.98)',
+          thRank: '#',
+          thWallet: 'Wallet',
+          thSubMarket: 'Focus',
+          thPnl1d: '1D PnL',
+          thPnl7d: '7D PnL',
+          thWinRate: 'Win %',
+          thLastTrade: 'Last Trade',
+          thTime: 'Time',
+          thAttribution: 'Attribution',
+          sortByRank: 'Sort by rank',
+          sortBySubMarket: 'Sort by focus',
+          sortByPnl1d: 'Sort by 1D PnL',
+          sortByPnl7d: 'Sort by 7D PnL',
+          sortByWinRate: 'Sort by win rate',
+          sortByTime: 'Sort by time',
+          analysis: 'Analyze',
+          viewDetails: 'Details',
+          whaleBadge: 'Whale',
+          determinationTitle: 'Logic',
+          close: 'Close',
+          userAnalysisTitle: 'User Analysis',
+          userAnalysisWhale: 'Whale',
+          userAnalysisWhaleYes: 'Yes',
+          userAnalysisWhaleNo: 'No',
+          userAnalysisWhaleReason: 'Below $1k single / $10k portfolio / 5% depth',
+          userAnalysisPortfolio: 'Portfolio',
+          userAnalysisPortfolioDesc: 'Polymarket value (USDC)',
+          userAnalysisLastTrade: 'Last Trade',
+          userAnalysisLastTradeDesc: 'Most recent trade',
+          userAnalysisWinPnl: 'Win % / 1D / 7D',
+          userAnalysisWinPnlDesc: 'Win rate & PnL',
+          userAnalysisSubMarket: 'Focus',
+          userAnalysisSubMarketDesc: 'Inferred from trades',
+          userAnalysisTag: 'Tag',
+          userAnalysisTagDesc: 'Click Details for full attribution',
+          linkPolymarket: 'View on Polymarket',
+          linkHashdive: 'Analyze on Hashdive',
+          settingsTitle: 'Settings',
+          appearance: 'Appearance',
+          themeDark: 'Dark',
+          themeLight: 'Light',
+          themeSystem: 'System',
+          themeLabel: 'Theme',
+          settingsNote: 'Click refresh to reload leaderboard from Polymarket.',
+          statComparedPrevDay: 'vs same time yesterday',
+          determinationAttributionLabel: 'Attribution: ',
+          determinationEvidenceHeading: 'Judgment Logic (Evidence Chain)',
+          determinationDataRange: 'Data range: last ',
+          determinationTradesSuffix: ' trades',
+          determinationFocusLabel: 'Focus: "',
+          determinationMatchMid: '", matched ',
+          determinationTimesSuffix: ' times',
+          determinationSubMarketsLabel: 'Sub-markets: ',
+          determinationWinRateLabel: 'Win rate: ',
+          determinationPnl1dLabel: '1D PnL: ',
+          determinationFallback: 'Attribution from list position and template pool, no trade-based inference.',
+        },
+      };
+      function getLang() { try { return localStorage.getItem(LANG_KEY) || 'zh'; } catch (e) { return 'zh'; } }
+      function t(key) { var lang = getLang(); return (translations[lang] && translations[lang][key]) || key; }
+      function setLang(lang) {
+        try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+        applyTranslations();
+      }
+      function applyTranslations() {
+        document.documentElement.lang = getLang() === 'en' ? 'en' : 'zh-CN';
+        document.title = t('title');
+        document.querySelectorAll('[data-i18n]').forEach(function (el) { var k = el.getAttribute('data-i18n'); if (k) el.textContent = t(k); });
+        var connectBtn = document.getElementById('btn-connect-wallet');
+        if (connectBtn && !connectBtn.querySelector('.connect-connected')) connectBtn.textContent = t('connectWallet');
+        var btnSettings = document.getElementById('btn-settings');
+        if (btnSettings) { btnSettings.title = t('settings'); }
+        var btnSync = document.getElementById('btn-sync');
+        if (btnSync) { btnSync.title = t('syncSnapshot'); btnSync.setAttribute('aria-label', t('syncSnapshot')); }
+        document.querySelectorAll('.lang-btn').forEach(function (btn) { btn.classList.toggle('active', btn.getAttribute('data-lang') === getLang()); });
+        var sortLabels = { rank: 'sortByRank', subMarket: 'sortBySubMarket', pnl1d: 'sortByPnl1d', pnl7d: 'sortByPnl7d', winRate: 'sortByWinRate', lastTradeTime: 'sortByTime' };
+        document.querySelectorAll('.th-sort[data-sort-key]').forEach(function (th) { var k = th.getAttribute('data-sort-key'); if (k && sortLabels[k]) th.setAttribute('aria-label', t(sortLabels[k])); });
+        var filterGroup = document.querySelector('.filter-options');
+        if (filterGroup) filterGroup.setAttribute('aria-label', t('filterByPrice'));
+        var themeGroup = document.querySelector('.settings-theme-options');
+        if (themeGroup) themeGroup.setAttribute('aria-label', t('themeLabel'));
+        var emailBtn = document.querySelector('.connect-dropdown-item[data-wallet="email"]');
+        if (emailBtn) emailBtn.setAttribute('title', t('comingSoon'));
+      }
+      applyTranslations();
+      var lastStatsData = null;
+      var lastTrendingData = null;
+      const tabsEl = document.getElementById('tabs');
+      const tbody = document.getElementById('tbody');
+      const loading = document.getElementById('loading');
+      const empty = document.getElementById('empty');
+      const tableWrap = document.querySelector('.table-wrap');
+      const btnSync = document.getElementById('btn-sync');
+      const trendingList = document.getElementById('trending-list');
+      const trendingMeta = document.getElementById('trending-meta');
+      const statVolumeEl = document.getElementById('stat-volume');
+      const statMarketsEl = document.getElementById('stat-markets');
+      const statMarketsMetaEl = document.getElementById('stat-markets-meta');
+      const statNewCountEl = document.getElementById('stat-new-count');
+      const statNewCountMetaEl = document.getElementById('stat-new-count-meta');
+      const statSentimentValueEl = document.getElementById('stat-sentiment-value');
+      const sentimentGaugeFillEl = document.getElementById('sentiment-gauge-fill');
+
+      let categories = [];
+      let currentCategory = 'politics';
+      const TRENDING_POLL_MS = 2 * 60 * 1000;
+      var lastLeaderboardRows = [];
+      var lastFilteredRows = [];
+      var lastTradeFilter = 'all';
+      var lastSortKey = 'pnl1d';
+      var lastSortDir = 'desc';
+      var LAST_TRADE_NEAR_ONE = 0.98; // 无博弈空间阈值，≥ 此值自动隐藏
+
+      function escapeHtml(s) {
+        var div = document.createElement('div');
+        div.textContent = s;
+        return div.innerHTML;
+      }
+
+      function getSystemTheme() {
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      }
+      function applyTheme(mode) {
+        const resolved = mode === 'system' ? getSystemTheme() : mode;
+        document.documentElement.setAttribute('data-theme', resolved);
+      }
+      function updateThemeButtons(mode) {
+        document.querySelectorAll('.settings-theme-option').forEach(function (btn) {
+          btn.classList.toggle('active', btn.dataset.theme === mode);
+        });
+      }
+      function setTheme(mode) {
+        localStorage.setItem(THEME_KEY, mode);
+        applyTheme(mode);
+        updateThemeButtons(mode);
+      }
+      (function initTheme() {
+        const saved = localStorage.getItem(THEME_KEY) || 'system';
+        setTheme(saved);
+        if (window.matchMedia) {
+          window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
+            if (localStorage.getItem(THEME_KEY) === 'system') applyTheme('system');
+          });
+        }
+      })();
+      (function initSettings() {
+        var btnSettings = document.getElementById('btn-settings');
+        var settingsModal = document.getElementById('settings-modal');
+        var settingsClose = document.getElementById('settings-modal-close');
+        var settingsBox = document.getElementById('settings-modal-box');
+        if (!btnSettings || !settingsModal) return;
+        btnSettings.addEventListener('click', function () {
+          updateThemeButtons(localStorage.getItem(THEME_KEY) || 'system');
+          settingsModal.classList.add('show');
+          settingsModal.setAttribute('aria-hidden', 'false');
+        });
+        function closeSettings() {
+          settingsModal.classList.remove('show');
+          settingsModal.setAttribute('aria-hidden', 'true');
+        }
+        if (settingsClose) settingsClose.addEventListener('click', closeSettings);
+        settingsModal.addEventListener('click', function (e) {
+          if (e.target === settingsModal) closeSettings();
+        });
+        document.querySelectorAll('.settings-theme-option').forEach(function (btn) {
+          btn.addEventListener('click', function () { setTheme(btn.dataset.theme); });
+        });
+      })();
+
+      function getProvider(walletId) {
+        if (walletId === 'email') return null;
+        var ethereum = typeof window !== 'undefined' ? window.ethereum : null;
+        if (walletId === 'metamask') {
+          if (Array.isArray(ethereum)) return ethereum.find(function (p) { return p && p.isMetaMask; }) || ethereum[0];
+          return ethereum && ethereum.isMetaMask ? ethereum : null;
+        }
+        if (walletId === 'okx') return typeof window !== 'undefined' && window.okxwallet ? window.okxwallet : null;
+        if (walletId === 'bitget') {
+          if (typeof window !== 'undefined' && window.bitget) return window.bitget;
+          if (typeof window !== 'undefined' && window.bitkeep && window.bitkeep.ethereum) return window.bitkeep.ethereum;
+          return null;
+        }
+        if (walletId === 'binance') {
+          if (typeof window !== 'undefined' && window.BinanceChain) return window.BinanceChain;
+          if (Array.isArray(ethereum)) return ethereum.find(function (p) { return p && (p.isBinance || (p.provider && p.provider.isBinance)); }) || ethereum[0];
+          return ethereum && (ethereum.isBinance || (ethereum.provider && ethereum.provider.isBinance)) ? ethereum : null;
+        }
+        return null;
+      }
+      function shortAddr(addr) {
+        if (!addr || typeof addr !== 'string') return '—';
+        var s = String(addr).trim();
+        if (s.length <= 14) return s;
+        return s.slice(0, 6) + '…' + s.slice(-4);
+      }
+      function getWalletLabel(walletId) {
+        var labels = { metamask: 'MetaMask', okx: 'OKX Wallet', binance: '币安钱包', bitget: 'Bitget Wallet' };
+        return labels[walletId] || walletId;
+      }
+      function saveWallet(address, walletId) {
+        try {
+          localStorage.setItem(WALLET_KEY, JSON.stringify({ address: address, walletId: walletId, ts: Date.now() }));
+        } catch (e) {}
+      }
+      function loadWallet() {
+        try {
+          var raw = localStorage.getItem(WALLET_KEY);
+          if (!raw) return null;
+          return JSON.parse(raw);
+        } catch (e) { return null; }
+      }
+      function clearWallet() {
+        try { localStorage.removeItem(WALLET_KEY); } catch (e) {}
+      }
+      function renderConnectUI(state) {
+        var wrap = document.getElementById('connect-wallet-wrap');
+        var btn = document.getElementById('btn-connect-wallet');
+        var dropdown = document.getElementById('connect-dropdown');
+        if (!wrap || !btn) return;
+        if (state && state.address) {
+          btn.textContent = shortAddr(state.address);
+          btn.classList.add('connected');
+          btn.setAttribute('aria-expanded', 'false');
+          wrap.classList.remove('open');
+          var inner = '<span class="addr" title="' + escapeHtml(state.address) + '">' + escapeHtml(shortAddr(state.address)) + '</span>';
+          inner += '<button type="button" class="btn-disconnect" id="btn-disconnect">' + escapeHtml(t('disconnect')) + '</button>';
+          if (btn.querySelector('.connect-connected')) {
+            btn.querySelector('.connect-connected').outerHTML = '<span class="connect-connected">' + inner + '</span>';
+          } else {
+            btn.innerHTML = '<span class="connect-connected">' + inner + '</span>';
+          }
+          var disconn = document.getElementById('btn-disconnect');
+          if (disconn) disconn.addEventListener('click', function (e) { e.stopPropagation(); disconnect(); });
+        } else {
+          btn.textContent = t('connectWallet');
+          btn.classList.remove('connected');
+          btn.innerHTML = t('connectWallet');
+        }
+      }
+      function disconnect() {
+        clearWallet();
+        renderConnectUI(null);
+      }
+      function connectWallet(walletId) {
+        if (walletId === 'email') return;
+        var provider = getProvider(walletId);
+        if (!provider) {
+          var name = getWalletLabel(walletId);
+          alert('未检测到 ' + name + '，请先安装扩展或刷新页面后重试。');
+          return;
+        }
+        var isBinanceChain = typeof window !== 'undefined' && window.BinanceChain === provider;
+        var method = isBinanceChain ? 'bnb_requestAccounts' : 'eth_requestAccounts';
+        var req = provider.request ? provider.request({ method: method }) : (provider.send && Promise.resolve(provider.send(method, [])));
+        if (!req || !req.then) {
+          alert('当前钱包不支持连接请求，请换用其他钱包。');
+          return;
+        }
+        req.then(function (accounts) {
+          var list = Array.isArray(accounts) ? accounts : (accounts && accounts.result ? accounts.result : []);
+          var address = list[0];
+          if (!address || typeof address !== 'string') {
+            alert('未获取到地址，请授权后重试。');
+            return;
+          }
+          saveWallet(address, walletId);
+          renderConnectUI({ address: address, walletId: walletId });
+        }).catch(function (err) {
+          if (err && err.code === 4001) return;
+          alert(err && err.message ? err.message : '连接失败，请重试。');
+        });
+      }
+      function tryReconnect() {
+        var saved = loadWallet();
+        if (!saved || !saved.address || !saved.walletId) return;
+        var provider = getProvider(saved.walletId);
+        if (!provider) return;
+        var isBinanceChain = typeof window !== 'undefined' && window.BinanceChain === provider;
+        var method = isBinanceChain ? 'bnb_accounts' : 'eth_accounts';
+        var req = provider.request ? provider.request({ method: method }) : (provider.send && Promise.resolve(provider.send(method, [])));
+        if (!req || !req.then) return;
+        req.then(function (accounts) {
+          var list = Array.isArray(accounts) ? accounts : (accounts && accounts.result ? accounts.result : []);
+          var addr = list[0];
+          if (addr && String(addr).toLowerCase() === String(saved.address).toLowerCase()) {
+            saveWallet(addr, saved.walletId);
+            renderConnectUI({ address: addr, walletId: saved.walletId });
+          } else {
+            clearWallet();
+            renderConnectUI(null);
+          }
+        }).catch(function () { clearWallet(); renderConnectUI(null); });
+      }
+      (function initConnect() {
+        var wrap = document.getElementById('connect-wallet-wrap');
+        var btn = document.getElementById('btn-connect-wallet');
+        var dropdown = document.getElementById('connect-dropdown');
+        if (!wrap || !btn || !dropdown) return;
+        tryReconnect();
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          if (loadWallet()) return;
+          wrap.classList.toggle('open');
+          btn.setAttribute('aria-expanded', wrap.classList.contains('open'));
+        });
+        dropdown.querySelectorAll('.connect-dropdown-item').forEach(function (item) {
+          item.addEventListener('click', function () {
+            if (item.classList.contains('disabled')) return;
+            var id = item.getAttribute('data-wallet');
+            wrap.classList.remove('open');
+            btn.setAttribute('aria-expanded', 'false');
+            connectWallet(id);
+          });
+        });
+        document.addEventListener('click', function () {
+          wrap.classList.remove('open');
+          btn.setAttribute('aria-expanded', 'false');
+        });
+      })();
+
+      function renderTrending(data) {
+        var items = (data && data.items) ? data.items : [];
+        lastTrendingData = data;
+        trendingList.innerHTML = items.length === 0
+          ? '<span style="color:var(--textMuted)">' + escapeHtml(t('noData')) + '</span>'
+          : items.map(function (item) {
+              var url = item.url || ('https://polymarket.com/event/' + (item.slug ? encodeURIComponent(item.slug) : ''));
+              var vol = item.volumeFmt ? '<span class="vol">' + escapeHtml(item.volumeFmt) + '</span>' : '';
+              var arrow = '';
+              if (item.trend === 1) arrow = ' <span class="trend-arrow up" title="' + escapeHtml(t('trendUp')) + '">↑</span>';
+              else if (item.trend === -1) arrow = ' <span class="trend-arrow down" title="' + escapeHtml(t('trendDown')) + '">↓</span>';
+              return '<a class="trending-item" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(item.title || '—') + vol + arrow + '</a>';
+            }).join('');
+        var cachedAt = data && data.cachedAt;
+        var snapshotAt = data && data.snapshotAt;
+        var locale = getLang() === 'en' ? 'en-US' : 'zh-CN';
+        var meta = t('trendingMetaBase');
+        if (cachedAt) meta += ' · ' + t('trendingMetaUpdate') + ' ' + new Date(cachedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+        if (snapshotAt) meta += ' · ' + t('trendingMetaBaseline') + ' ' + new Date(snapshotAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
+        trendingMeta.textContent = meta;
+      }
+      var statVolumeMetaEl = document.getElementById('stat-volume-meta');
+      function formatVolumeStat(n) {
+        if (n == null || Number.isNaN(n)) return '—';
+        var num = Number(n);
+        if (num >= 1e6) return '$' + (num / 1e6).toFixed(1) + 'M';
+        if (num >= 1e3) return '$' + (num / 1e3).toFixed(1) + 'k';
+        return '$' + num.toFixed(0);
+      }
+      function formatVolumeDiff(diff) {
+        if (diff == null || Number.isNaN(diff)) return '';
+        var d = Number(diff);
+        var sign = d >= 0 ? '+' : '';
+        var abs = Math.abs(d);
+        if (abs >= 1e6) return sign + '$' + (d / 1e6).toFixed(1) + 'M';
+        if (abs >= 1e3) return sign + '$' + (d / 1e3).toFixed(1) + 'k';
+        return sign + '$' + d.toFixed(0);
+      }
+      function renderStats(data) {
+        var volVal = data.volume24h != null ? formatVolumeStat(data.volume24h) : '—';
+        var volDiff = data.volume24hDiff != null && !Number.isNaN(data.volume24hDiff) ? data.volume24hDiff : null;
+        if (statVolumeEl) {
+          var volHtml = escapeHtml(volVal);
+          if (volDiff != null && volDiff !== 0) {
+            var volDir = volDiff > 0 ? 'up' : 'down';
+            var volArrow = volDiff > 0 ? '↑' : '↓';
+            volHtml += ' <span class="stat-diff ' + volDir + '" title="' + escapeHtml(t('statComparedPrevDay')) + '">' + escapeHtml(volArrow + ' ' + formatVolumeDiff(volDiff)) + '</span>';
+          }
+          statVolumeEl.innerHTML = volHtml;
+        }
+        lastStatsData = data;
+        if (statVolumeMetaEl) statVolumeMetaEl.textContent = data.volume24h != null ? t('statVolumeMetaHourly') : t('statVolumeMeta');
+        var mktVal = data.marketsCount != null ? data.marketsCount.toLocaleString() : '—';
+        var mktDiff = data.marketsCountDiff != null && !Number.isNaN(data.marketsCountDiff) ? data.marketsCountDiff : null;
+        if (statMarketsEl) {
+          var mktHtml = escapeHtml(mktVal);
+          if (mktDiff != null && mktDiff !== 0) {
+            var mktDir = mktDiff > 0 ? 'up' : 'down';
+            var mktArrow = mktDiff > 0 ? '↑' : '↓';
+            mktHtml += ' <span class="stat-diff ' + mktDir + '" title="' + escapeHtml(t('statComparedPrevDay')) + '">' + escapeHtml(mktArrow + ' ' + (mktDiff > 0 ? '+' : '') + mktDiff) + '</span>';
+          }
+          statMarketsEl.innerHTML = mktHtml;
+        }
+        if (statMarketsMetaEl) statMarketsMetaEl.textContent = data.updatedAt ? t('statMarketsUpdated') + ' ' + new Date(data.updatedAt).toLocaleString(getLang() === 'en' ? 'en-US' : 'zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+        var newVal = data.newCount24h != null ? String(data.newCount24h) : '—';
+        var newDiff = data.newCount24hDiff != null && !Number.isNaN(data.newCount24hDiff) ? data.newCount24hDiff : null;
+        if (statNewCountEl) {
+          var newHtml = escapeHtml(newVal);
+          if (newDiff != null && newDiff !== 0) {
+            var newDir = newDiff > 0 ? 'up' : 'down';
+            var newArrow = newDiff > 0 ? '↑' : '↓';
+            newHtml += ' <span class="stat-diff ' + newDir + '" title="' + escapeHtml(t('statComparedPrevDay')) + '">' + escapeHtml(newArrow + ' ' + (newDiff > 0 ? '+' : '') + newDiff) + '</span>';
+          }
+          statNewCountEl.innerHTML = newHtml;
+        }
+        if (statNewCountMetaEl) statNewCountMetaEl.textContent = t('statNewCountMeta');
+        var sent = data.sentiment != null ? Math.max(1, Math.min(100, Number(data.sentiment))) : 50;
+        if (statSentimentValueEl) statSentimentValueEl.textContent = sent;
+        if (sentimentGaugeFillEl) {
+          sentimentGaugeFillEl.style.width = sent + '%';
+          var r = sent <= 50 ? 255 : Math.round(255 - (sent - 50) * 5.1);
+          var g = sent >= 50 ? 255 : Math.round(sent * 5.1);
+          sentimentGaugeFillEl.style.background = 'rgb(' + r + ',' + g + ',0)';
+        }
+      }
+      function loadStats() {
+        fetch('/api/stats')
+          .then(function (res) {
+            if (!res.ok) return Promise.reject(new Error(res.statusText || 'stats failed'));
+            return res.json();
+          })
+          .then(function (data) {
+            if (!data || typeof data !== 'object') return renderStats({ volume24h: null, marketsCount: null, newCount24h: null, sentiment: 50 });
+            renderStats({
+              volume24h: data.volume24h,
+              volume24hDiff: data.volume24hDiff,
+              marketsCount: data.marketsCount,
+              marketsCountDiff: data.marketsCountDiff,
+              newCount24h: data.newCount24h,
+              newCount24hDiff: data.newCount24hDiff,
+              sentiment: data.sentiment != null && !Number.isNaN(Number(data.sentiment)) ? Number(data.sentiment) : 50,
+              updatedAt: data.updatedAt,
+            });
+          })
+          .catch(function () { renderStats({ volume24h: null, marketsCount: null, newCount24h: null, sentiment: 50 }); });
+      }
+      loadStats();
+      setInterval(loadStats, 10 * 60 * 1000);
+      function loadTrending() {
+        fetch('/api/trending?_=' + Date.now(), { cache: 'no-store' })
+          .then(function (res) { return res.json(); })
+          .then(renderTrending)
+          .catch(function () { renderTrending({ items: [] }); });
+      }
+      loadTrending();
+      setInterval(loadTrending, TRENDING_POLL_MS);
+
+      function showLoading(show) {
+        loading.style.display = show ? 'flex' : 'none';
+        tableWrap.style.display = show ? 'none' : 'block';
+        empty.style.display = 'none';
+      }
+
+      function showEmpty(show) {
+        empty.style.display = show ? 'block' : 'none';
+        tableWrap.style.display = show ? 'none' : 'block';
+        loading.style.display = 'none';
+      }
+
+      function formatPnl(n) {
+        if (n == null || Number.isNaN(n)) return '—';
+        const abs = Math.abs(n);
+        const sign = n >= 0 ? '+' : '';
+        if (abs >= 1e6) return sign + (n / 1e6).toFixed(1) + 'M';
+        if (abs >= 1e3) return sign + (n / 1e3).toFixed(1) + 'k';
+        return sign + n.toFixed(1);
+      }
+
+      function formatWinRate(n) {
+        if (n == null || Number.isNaN(n)) return '—';
+        return (n * 100).toFixed(1) + '%';
+      }
+
+      function formatTime(iso) {
+        if (!iso || iso === '—') return '—';
+        try {
+          const d = new Date(iso);
+          const now = new Date();
+          const diff = now - d;
+          if (diff < 60000) return '刚刚';
+          if (diff < 3600000) return Math.floor(diff / 60000) + ' 分钟前';
+          if (diff < 86400000) return Math.floor(diff / 3600000) + ' 小时前';
+          return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        } catch (_) { return iso; }
+      }
+
+      function shortAddr(s) {
+        if (!s || typeof s !== 'string') return '—';
+        var t = String(s).trim();
+        if (t.length <= 18) return t;
+        return t.slice(0, 6) + '…' + t.slice(-4);
+      }
+      var HASHDIVE_ANALYZE_BASE = 'https://www.hashdive.com/Analyze_User';
+      function walletDisplay(row, rowIndex) {
+        var raw = row.wallet && String(row.wallet).trim();
+        var name = row.userName && String(row.userName).trim();
+        var short = row.walletShort || (raw ? shortAddr(raw) : '—');
+        var display = (name && name.length <= 18 && !name.startsWith('0x')) ? name : short;
+        if (display.length > 18) display = shortAddr(display);
+        var link = row.walletLink || (raw ? POLYMARKET_PROFILE + '/' + encodeURIComponent(raw.toLowerCase()) : null);
+        var title = raw || name || '';
+        var top = '';
+        if (link) top = '<a class="wallet-link" href="' + link + '" target="_blank" rel="noopener" title="' + escapeHtml(title) + '">' + escapeHtml(display) + '</a>';
+        else top = escapeHtml(display);
+        if (typeof rowIndex === 'number') top += ' <a href="#" class="analysis-link user-analysis-link" data-row-index="' + rowIndex + '" role="button">' + escapeHtml(t('analysis')) + '</a>';
+        var badge = (row.isWhale && row.whaleReason) ? '<span class="wallet-cell-badge"><span class="whale-badge" title="' + escapeHtml(row.whaleReason) + '">' + escapeHtml(t('whaleBadge')) + '</span></span>' : '';
+        return '<div class="wallet-cell"><div class="wallet-cell-top">' + top + '</div>' + badge + '</div>';
+      }
+
+      function formatAmountUsd(usd) {
+        if (usd == null || Number.isNaN(usd)) return '';
+        if (usd >= 1e6) return ' $' + (usd / 1e6).toFixed(1) + 'M';
+        if (usd >= 1e3) return ' $' + (usd / 1e3).toFixed(1) + 'k';
+        if (usd >= 1) return ' $' + Math.round(usd);
+        return ' $' + usd.toFixed(2);
+      }
+      function lastTradeDisplay(row) {
+        var text = row.lastTrade || '—';
+        if (row.lastTradeAmountUsd != null && row.lastTradeAmountUsd > 0) text += formatAmountUsd(row.lastTradeAmountUsd);
+        const url = row.lastTradeUrl && String(row.lastTradeUrl).trim();
+        if (url) return '<a class="wallet-link" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">' + escapeHtml(text) + '</a>';
+        return escapeHtml(text);
+      }
+
+      function escapeHtml(s) {
+        const div = document.createElement('div');
+        div.textContent = s;
+        return div.innerHTML;
+      }
+
+      function sortRows(arr, key, dir) {
+        if (!Array.isArray(arr) || arr.length === 0) return arr;
+        if (key === 'rank') {
+          return dir === 'asc' ? arr.slice() : arr.slice().reverse();
+        }
+        var isAsc = dir === 'asc';
+        function num(v) { return v != null && !Number.isNaN(Number(v)) ? Number(v) : null; }
+        function timeMs(r) {
+          var t = r.lastTradeTime;
+          if (!t || t === '—') return null;
+          try { return new Date(t).getTime(); } catch (_) { return null; }
+        }
+        return arr.slice().sort(function (a, b) {
+          var na, nb, ta, tb;
+          switch (key) {
+            case 'subMarket':
+              na = (a.subMarket || '').trim();
+              nb = (b.subMarket || '').trim();
+              return (isAsc ? 1 : -1) * (na.localeCompare(nb, 'zh-CN'));
+            case 'pnl1d':
+              na = num(a.pnl1d);
+              nb = num(b.pnl1d);
+              if (na == null && nb == null) return 0;
+              if (na == null) return 1;
+              if (nb == null) return -1;
+              return isAsc ? (na - nb) : (nb - na);
+            case 'pnl7d':
+              na = num(a.pnl7d);
+              nb = num(b.pnl7d);
+              if (na == null && nb == null) return 0;
+              if (na == null) return 1;
+              if (nb == null) return -1;
+              return isAsc ? (na - nb) : (nb - na);
+            case 'winRate':
+              na = num(a.winRate);
+              nb = num(b.winRate);
+              if (na == null && nb == null) return 0;
+              if (na == null) return 1;
+              if (nb == null) return -1;
+              return isAsc ? (na - nb) : (nb - na);
+            case 'lastTradeTime':
+              ta = timeMs(a);
+              tb = timeMs(b);
+              if (ta == null && tb == null) return 0;
+              if (ta == null) return 1;
+              if (tb == null) return -1;
+              return isAsc ? (ta - tb) : (tb - ta);
+            default:
+              return 0;
+          }
+        });
+      }
+      function applySortForKey(key) {
+        if (key === 'rank') {
+          lastSortDir = lastSortDir === 'asc' ? 'desc' : 'asc';
+        } else if (lastSortKey === key) {
+          lastSortDir = lastSortDir === 'asc' ? 'desc' : 'asc';
+        } else {
+          lastSortKey = key;
+          lastSortDir = (key === 'subMarket' || key === 'rank') ? 'asc' : 'desc';
+        }
+      }
+      function matchLastTradeFilter(row) {
+        var p = row.lastTradePrice;
+        if (p != null && p >= LAST_TRADE_NEAR_ONE) return false;
+        if (lastTradeFilter === 'all') return true;
+        if (p == null) return lastTradeFilter === 'all';
+        if (lastTradeFilter === 'lt05') return p < 0.5;
+        if (lastTradeFilter === 'mid') return p >= 0.5 && p < 0.9;
+        if (lastTradeFilter === 'gt09') return p >= 0.9 && p < LAST_TRADE_NEAR_ONE;
+        return true;
+      }
+      function buildDeterminationContent(d) {
+        if (!d || typeof d !== 'object') {
+          return t('determinationFallback');
+        }
+        var lines = [];
+        if (d.strategyTag) {
+          lines.push(t('determinationAttributionLabel') + d.strategyTag);
+          lines.push('');
+        }
+        if (d.evidence && Array.isArray(d.evidence) && d.evidence.length > 0) {
+          lines.push(t('determinationEvidenceHeading'));
+          d.evidence.forEach(function (e) {
+            if (e && e.label && e.text) lines.push(e.label + ': ' + e.text);
+          });
+          lines.push('');
+        }
+        lines.push(d.source || '');
+        lines.push('');
+        lines.push(t('determinationDataRange') + (d.totalTrades != null ? d.totalTrades : '—') + t('determinationTradesSuffix'));
+        lines.push(t('determinationFocusLabel') + (d.subMarket || '—') + t('determinationMatchMid') + (d.matchCount != null ? d.matchCount : '—') + t('determinationTimesSuffix'));
+        if (d.subMarketLabels && d.countsBySubIndex && d.countsBySubIndex.length) {
+          var parts = [];
+          for (var i = 0; i < d.subMarketLabels.length && i < d.countsBySubIndex.length; i++) {
+            if (d.countsBySubIndex[i] > 0) parts.push(d.subMarketLabels[i] + ' ' + d.countsBySubIndex[i] + (getLang() === 'en' ? ' times' : ' 次'));
+          }
+          if (parts.length) lines.push(t('determinationSubMarketsLabel') + parts.join(getLang() === 'en' ? '; ' : '；'));
+        }
+        if (d.winRate != null) lines.push(t('determinationWinRateLabel') + (d.winRate * 100).toFixed(1) + '%');
+        if (d.pnl1d != null) lines.push(t('determinationPnl1dLabel') + formatPnl(d.pnl1d));
+        if (d.templateReason) {
+          lines.push('');
+          lines.push(d.templateReason);
+        }
+        return lines.join('\n');
+      }
+      function openDeterminationModal(rowIndex) {
+        var row = lastFilteredRows[rowIndex];
+        var modal = document.getElementById('determination-modal');
+        var body = document.getElementById('determination-modal-body');
+        if (!modal || !body) return;
+        var d = row && row.determinationLogic;
+        var fullAttribution = row && row.attribution && row.attribution !== '—' ? row.attribution.trim() : '';
+        var evidenceBlock = buildDeterminationContent(d);
+        body.textContent = fullAttribution ? (fullAttribution + '\n\n' + evidenceBlock) : evidenceBlock;
+        modal.classList.add('show');
+        modal.setAttribute('aria-hidden', 'false');
+      }
+      function closeDeterminationModal() {
+        var modal = document.getElementById('determination-modal');
+        if (modal) {
+          modal.classList.remove('show');
+          modal.setAttribute('aria-hidden', 'true');
+        }
+      }
+      function fillUserAnalysisContent(row) {
+        var identityEl = document.getElementById('user-analysis-identity');
+        var addressEl = document.getElementById('user-analysis-address');
+        var gridEl = document.getElementById('user-analysis-grid');
+        var linksEl = document.getElementById('user-analysis-links');
+        if (!row || !identityEl || !addressEl || !gridEl || !linksEl) return;
+        var name = row.userName && String(row.userName).trim();
+        var raw = row.wallet && String(row.wallet).trim();
+        identityEl.textContent = (name && !name.startsWith('0x')) ? name : (row.walletShort || (raw ? shortAddr(raw) : '—'));
+        addressEl.textContent = raw || '—';
+        var cards = [];
+        if (row.isWhale && row.whaleReason) {
+          cards.push({ title: t('userAnalysisWhale'), value: t('userAnalysisWhaleYes'), desc: row.whaleReason });
+        } else {
+          cards.push({ title: t('userAnalysisWhale'), value: t('userAnalysisWhaleNo'), desc: t('userAnalysisWhaleReason') });
+        }
+        var portVal = row.portfolioValueUsd != null && !Number.isNaN(row.portfolioValueUsd) ? row.portfolioValueUsd : null;
+        cards.push({ title: t('userAnalysisPortfolio'), value: portVal != null ? formatAmountUsd(portVal).trim() : '—', desc: portVal != null ? t('userAnalysisPortfolioDesc') : t('noData') });
+        var lastT = row.lastTrade || '—';
+        if (row.lastTradeAmountUsd != null && row.lastTradeAmountUsd > 0) lastT += formatAmountUsd(row.lastTradeAmountUsd);
+        cards.push({ title: t('userAnalysisLastTrade'), value: lastT.length > 40 ? lastT.slice(0, 40) + '…' : lastT, desc: t('userAnalysisLastTradeDesc') });
+        var winStr = row.winRate != null ? (row.winRate * 100).toFixed(1) + '%' : '—';
+        var pnl1dStr = formatPnl(row.pnl1d);
+        var pnl7dStr = formatPnl(row.pnl7d);
+        cards.push({ title: t('userAnalysisWinPnl'), value: winStr + ' / ' + pnl1dStr + ' / ' + pnl7dStr, desc: t('userAnalysisWinPnlDesc') });
+        cards.push({ title: t('userAnalysisSubMarket'), value: row.subMarket || '—', desc: t('userAnalysisSubMarketDesc') });
+        cards.push({ title: t('userAnalysisTag'), value: row.primaryTag || '—', desc: row.attribution && row.attribution !== '—' ? (row.attribution.length > 60 ? row.attribution.slice(0, 60) + '…' : row.attribution) : t('userAnalysisTagDesc') });
+        gridEl.innerHTML = cards.map(function (c) {
+          return '<div class="user-analysis-card"><div class="user-analysis-card-title">' + escapeHtml(c.title) + '</div><div class="user-analysis-card-value">' + escapeHtml(c.value) + '</div><div class="user-analysis-card-desc">' + escapeHtml(c.desc) + '</div></div>';
+        }).join('');
+        var polyUrl = raw ? (POLYMARKET_PROFILE + '/' + encodeURIComponent(raw.toLowerCase())) : null;
+        var hashUrl = raw ? (HASHDIVE_ANALYZE_BASE + '?user_address=' + encodeURIComponent(raw)) : null;
+        linksEl.innerHTML = '';
+        if (polyUrl) {
+          var a1 = document.createElement('a');
+          a1.href = polyUrl;
+          a1.target = '_blank';
+          a1.rel = 'noopener';
+          a1.textContent = t('linkPolymarket');
+          linksEl.appendChild(a1);
+        }
+        if (hashUrl) {
+          var a2 = document.createElement('a');
+          a2.href = hashUrl;
+          a2.target = '_blank';
+          a2.rel = 'noopener';
+          a2.textContent = t('linkHashdive');
+          linksEl.appendChild(a2);
+        }
+      }
+      function openUserAnalysisModal(rowIndex) {
+        var row = lastFilteredRows[rowIndex];
+        var modal = document.getElementById('user-analysis-modal');
+        if (!modal) return;
+        fillUserAnalysisContent(row);
+        modal.classList.add('show');
+        modal.setAttribute('aria-hidden', 'false');
+      }
+      function closeUserAnalysisModal() {
+        var modal = document.getElementById('user-analysis-modal');
+        if (modal) {
+          modal.classList.remove('show');
+          modal.setAttribute('aria-hidden', 'true');
+        }
+      }
+      function updateSortIndicators() {
+        document.querySelectorAll('.table .th-sort').forEach(function (th) {
+          var key = th.getAttribute('data-sort-key');
+          var active = key === lastSortKey;
+          th.classList.toggle('active', active);
+          var ind = th.querySelector('.sort-indicator');
+          if (ind) ind.textContent = active ? (lastSortDir === 'asc' ? ' ↑' : ' ↓') : '';
+        });
+      }
+      function renderTable(rows) {
+        lastLeaderboardRows = rows || [];
+        var filtered = (lastLeaderboardRows || []).filter(matchLastTradeFilter);
+        var sorted = sortRows(filtered, lastSortKey, lastSortDir);
+        lastFilteredRows = sorted;
+        if (sorted.length === 0) {
+          showEmpty(true);
+          return;
+        }
+        showEmpty(false);
+        updateSortIndicators();
+        sorted.forEach(function (r, i) { r._displayRank = i + 1; });
+        tbody.innerHTML = sorted.map(function (r, i) {
+          const pnl1d = formatPnl(r.pnl1d);
+          const pnl7d = formatPnl(r.pnl7d);
+          const pnl1dClass = r.pnl1d != null ? (r.pnl1d >= 0 ? 'positive' : 'negative') : '';
+          const pnl7dClass = r.pnl7d != null ? (r.pnl7d >= 0 ? 'positive' : 'negative') : '';
+          var displayLabel = (r.primaryTag && r.primaryTag.trim()) ? r.primaryTag.trim() : (r.attribution || '—');
+          if (displayLabel === (r.attribution || '—') && displayLabel.length > 60) displayLabel = displayLabel.slice(0, 60) + '…';
+          var attributionHtml = escapeHtml(displayLabel);
+          attributionHtml += ' <a href="#" class="determination-link" data-row-index="' + i + '" role="button">' + escapeHtml(t('viewDetails')) + '</a>';
+          return (
+            '<tr>' +
+            '<td class="col-rank">' + (r._displayRank ?? r.rank ?? '—') + '</td>' +
+            '<td class="col-wallet">' + walletDisplay(r, i) + '</td>' +
+            '<td class="col-sub">' + escapeHtml(r.subMarket || '—') + '</td>' +
+            '<td class="col-pnl pnl ' + pnl1dClass + '">' + pnl1d + '</td>' +
+            '<td class="col-pnl pnl ' + pnl7dClass + '">' + pnl7d + '</td>' +
+            '<td class="col-win">' + formatWinRate(r.winRate) + '</td>' +
+            '<td class="col-last">' + lastTradeDisplay(r) + '</td>' +
+            '<td class="col-time">' + formatTime(r.lastTradeTime) + '</td>' +
+            '<td class="col-attribution">' + attributionHtml + '</td>' +
+            '</tr>'
+          );
+        }).join('');
+        tbody.querySelectorAll('.determination-link').forEach(function (a) {
+          a.addEventListener('click', function (e) {
+            e.preventDefault();
+            var idx = parseInt(a.getAttribute('data-row-index'), 10);
+            if (!isNaN(idx)) openDeterminationModal(idx);
+          });
+        });
+        tbody.querySelectorAll('.user-analysis-link').forEach(function (a) {
+          a.addEventListener('click', function (e) {
+            e.preventDefault();
+            var idx = parseInt(a.getAttribute('data-row-index'), 10);
+            if (!isNaN(idx)) openUserAnalysisModal(idx);
+          });
+        });
+      }
+      (function initSortHeaders() {
+        var thead = document.querySelector('.table thead');
+        if (!thead) return;
+        thead.addEventListener('click', function (e) {
+          var th = e.target && e.target.closest ? e.target.closest('.th-sort') : null;
+          if (!th || !th.dataset.sortKey) return;
+          applySortForKey(th.dataset.sortKey);
+          updateSortIndicators();
+          renderTable(lastLeaderboardRows);
+        });
+        thead.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          var th = e.target && e.target.closest ? e.target.closest('.th-sort') : null;
+          if (!th || !th.dataset.sortKey) return;
+          e.preventDefault();
+          applySortForKey(th.dataset.sortKey);
+          updateSortIndicators();
+          renderTable(lastLeaderboardRows);
+        });
+      })();
+
+      const categoryDescEl = document.getElementById('category-desc');
+      function setActiveTab(id) {
+        currentCategory = id;
+        [].forEach.call(tabsEl.querySelectorAll('.tab'), function (el) {
+          el.classList.toggle('active', el.dataset.category === id);
+        });
+        var cat = categories.find(function (c) { return c.id === id; });
+        if (cat && cat.description) {
+          categoryDescEl.textContent = cat.description;
+          categoryDescEl.style.display = 'block';
+        } else {
+          categoryDescEl.style.display = 'none';
+        }
+      }
+
+      (function initLastTradeFilter() {
+        var el = document.getElementById('last-trade-filter');
+        if (!el) return;
+        el.querySelectorAll('.filter-btn').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            lastTradeFilter = btn.dataset.filter || 'all';
+            el.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.toggle('active', b.dataset.filter === lastTradeFilter); });
+            renderTable(lastLeaderboardRows);
+          });
+        });
+      })();
+      function loadLeaderboard(category) {
+        showLoading(true);
+        var lang = getLang();
+        fetch('/api/leaderboard?category=' + encodeURIComponent(category) + '&lang=' + encodeURIComponent(lang))
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            showLoading(false);
+            renderTable(data.rows || []);
+          })
+          .catch(function (err) {
+            showLoading(false);
+            showEmpty(true);
+            console.error(err);
+          });
+      }
+
+      function loadCategories() {
+        var lang = getLang();
+        fetch('/api/categories?lang=' + encodeURIComponent(lang))
+          .then(function (res) { return res.json(); })
+          .then(function (data) {
+            categories = data.categories || [];
+            tabsEl.innerHTML = categories.map(function (c) {
+              return '<button type="button" class="tab' + (c.id === currentCategory ? ' active' : '') + '" data-category="' + escapeHtml(c.id) + '">' + escapeHtml(c.label) + '</button>';
+            }).join('');
+            tabsEl.querySelectorAll('.tab').forEach(function (btn) {
+              btn.addEventListener('click', function () {
+                const id = btn.dataset.category;
+                setActiveTab(id);
+                loadLeaderboard(id);
+              });
+            });
+            setActiveTab(currentCategory);
+            loadLeaderboard(currentCategory);
+          })
+          .catch(function (err) {
+            console.error(err);
+            showEmpty(true);
+          });
+      }
+
+      btnSync.addEventListener('click', function () {
+        btnSync.disabled = true;
+        fetch('/api/sync', { method: 'POST' })
+          .then(function (res) { return res.json(); })
+          .then(function () {
+            loadLeaderboard(currentCategory);
+          })
+          .finally(function () { btnSync.disabled = false; });
+      });
+
+      document.getElementById('determination-modal-close').addEventListener('click', closeDeterminationModal);
+      document.getElementById('determination-modal').addEventListener('click', function (e) {
+        if (e.target === this) closeDeterminationModal();
+      });
+      var userAnalysisClose = document.getElementById('user-analysis-modal-close');
+      if (userAnalysisClose) userAnalysisClose.addEventListener('click', closeUserAnalysisModal);
+      var userAnalysisModal = document.getElementById('user-analysis-modal');
+      if (userAnalysisModal) userAnalysisModal.addEventListener('click', function (e) {
+        if (e.target === this) closeUserAnalysisModal();
+      });
+      document.querySelectorAll('.lang-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var lang = btn.getAttribute('data-lang');
+          if (!lang) return;
+          setLang(lang);
+          loadStats();
+          loadTrending();
+          loadCategories();
+          loadLeaderboard(currentCategory);
+        });
+      });
+      loadCategories();
+    })();
+  </script>
+</body>
+</html>
