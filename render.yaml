@@ -1,0 +1,12 @@
+# Render Blueprint: one-click deploy of PolyHub Pro.
+# Render → New → Blueprint → select this repo → deploy.
+# No secrets needed: Polymarket Data API + Gamma API are public, no keys.
+services:
+  - type: web
+    name: polyhub-pro
+    env: node
+    rootDir: server
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /
+    plan: free

@@ -34,6 +34,18 @@ npm start
 
 ---
 
+## 部署上线（Render）
+
+仓库根目录已有 `render.yaml`（Render Blueprint），一键部署：
+
+1. 打开 [Render](https://dashboard.render.com/) → New → Blueprint；
+2. 选择 `Kittenyi/polyhub-pro` 仓库，确认部署；
+3. 部署完成后按 Render 给出的地址访问即可。
+
+服务监听 `$PORT`（Render 自动注入），无需任何密钥——Polymarket API 全部公开、无需 Key。免费档长时间无访问会休眠，首次打开可能需要等几十秒唤醒。
+
+---
+
 ## 项目结构
 
 ```
@@ -57,6 +69,8 @@ polyhub-pro/
 - **Polymarket Gamma API**：事件列表、24h 成交量、市场价格与状态。
 
 数据仅用于展示与推断，不存储用户隐私；请遵守 Polymarket 与各 API 的使用条款。
+
+注意：当 Polymarket API 不可用时，排行榜仅展示真实钱包地址与归因模板，收益/胜率/最近成交显示为 "—"，不编造任何数字（PRD 规则：「不展示虚假数字」）。
 
 ---
 

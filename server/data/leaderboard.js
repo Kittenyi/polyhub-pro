@@ -481,25 +481,26 @@ async function fetchPolymarketLeaderboard(categoryId, limit = LEADERBOARD_TARGET
 }
 
 /**
- * 使用真实钱包地址生成的模拟数据（仅当 API 与快照都不可用时）
- * 地址来自 REAL_WALLETS_FALLBACK；按归因分组、组内 1D 降序，与 API 路径一致
+ * API 与快照都不可用时的兜底：仅展示真实钱包地址与模板归因，
+ * 绝不编造业绩数字。按 PRD 规则（"不展示虚假数字"），pnl1d / pnl7d /
+ * winRate / lastTrade / lastTradeTime 全部置空，前端按 normalizeRow
+ * 的约定显示为 "—"。地址来自 REAL_WALLETS_FALLBACK；按归因分组、
+ * 组内 1D 降序，与 API 路径一致（null 收益在排序中按 -Infinity 处理）。
  */
 function generateMockLeaderboard(categoryId, count = LEADERBOARD_TARGET_COUNT) {
   const subMarkets = categories.getSubMarketLabels(categoryId);
   const templates = categories.getAttributionTemplates(categoryId);
   const rows = [];
   for (let i = 0; i < count; i++) {
-    const pnl1d = (Math.random() - 0.45) * 4000;
-    const pnl7d = (Math.random() - 0.4) * 12000;
     const attributionIndex = i % templates.length;
     rows.push({
       account: REAL_WALLETS_FALLBACK[i % REAL_WALLETS_FALLBACK.length],
       subMarket: subMarkets[i % subMarkets.length],
-      pnl1d: Math.round(pnl1d * 100) / 100,
-      pnl7d: Math.round(pnl7d * 100) / 100,
-      winRate: Math.round((0.45 + Math.random() * 0.35) * 100) / 100,
-      lastTrade: ['Trump Yes @ 0.52', 'BTC $100k Yes @ 0.68', 'Lakers Win @ 0.44', 'ETH Upgrade Yes @ 0.71'][i % 4],
-      lastTradeTime: new Date(Date.now() - Math.random() * 86400 * 1000).toISOString(),
+      pnl1d: null,
+      pnl7d: null,
+      winRate: null,
+      lastTrade: null,
+      lastTradeTime: null,
       attribution: templates[attributionIndex],
       attributionIndex,
     });
@@ -525,7 +526,8 @@ function getOrCreateSnapshot(categoryId) {
 
 /**
  * 获取指定领域的排行榜
- * 优先使用 Polymarket API 真实数据（顺序已为：按归因分组 + 组内 1D 降序）；失败时使用带真实地址的模拟数据
+ * 优先使用 Polymarket API 真实数据（顺序已为：按归因分组 + 组内 1D 降序）；失败时用真实地址兜底，
+ * 兜底行不含任何业绩数字（显示为 "—"，见 generateMockLeaderboard）
  */
 function getLeaderboard(categoryId, rawRows = null) {
   if (rawRows && Array.isArray(rawRows) && rawRows.length > 0) {
