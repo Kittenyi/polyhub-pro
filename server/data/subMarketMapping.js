@@ -218,7 +218,7 @@ const EN = {
   enteredAt: '", entered at ',
   threeDims: 'Matched on [Core Style] + [Performance] + [Risk]: ',
   byTemplate: 'By focus market template.',
-  source: 'Based on Polymarket Trades / Closed Positions API, last 30 trades and price features.',
+  source: 'Based on Polymarket Trades / Positions API (status=CLOSED), last 30 trades and price features.',
 };
 
 /**
@@ -332,7 +332,7 @@ function inferSubMarketAndAttribution(categoryId, trades, winRate, pnl1d, closed
   const templateReason = isEn
     ? (tagsEn.length > 0 ? EN.threeDims + tagsEn.join(', ') + '.' : EN.byTemplate)
     : (tags.length > 0 ? '由【核心风格】+【实战表现】+【风险偏好】三维度匹配：' + tags.join('、') + '。' : '依据主攻子市场选取对应归因模板。');
-  const source = isEn ? EN.source : '基于 Polymarket Trades / Closed Positions API 最近 30 笔交易与价格特征。';
+  const source = isEn ? EN.source : '基于 Polymarket Trades / Positions API（status=CLOSED）最近 30 笔交易与价格特征。';
   const strategyTag = isEn ? primaryTagEn : primaryTag;
 
   const detail = {
