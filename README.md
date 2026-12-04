@@ -65,7 +65,12 @@ polyhub-pro/
 
 ## 数据来源
 
-- **Polymarket Data API**：排行榜、成交、已平仓仓位等。
+- **Polymarket Data API v2**：排行榜、成交、已平仓仓位等（2026-12-04 自 v1 迁移；v1 已下线）。
+  排行榜用 `/v2/leaderboard?time_period=day|week`（1D/7D 收益），胜率走
+  `/v2/positions?status=CLOSED`（`realized_pnl` 字段），持仓价值走 `/v2/value`，
+  最近成交走 `/v2/trades`；v2 响应包在 `data` 信封里，分页用 cursor（无 offset）。
+  有限窗口的 `pnl` 为按市价折算的权益变动净额（realized + mark moves），与 v1 的
+  纯 realized 口径略有不同。
 - **Polymarket Gamma API**：事件列表、24h 成交量、市场价格与状态。
 
 数据仅用于展示与推断，不存储用户隐私；请遵守 Polymarket 与各 API 的使用条款。

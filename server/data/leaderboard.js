@@ -1,20 +1,32 @@
 /**
- * 深度看板数据层
+ * 深度看板数据层（Polymarket Data API v2，2026-12-04 自 v1 迁移；v1 已下线）
  * PRD 3.2 字段：Rank, 钱包/主攻子市场, 1D/7D 收益, 胜率, 最近成交回溯, 归因分析
  * PRD 3.3 多重字段映射：优先 account，备选 proxyAddress 或 name
  * 钱包地址优先使用 Polymarket 官方排行榜 API 真实地址，避免跳转到空/古早账户
+ * v2 约定：响应包在 `data` 信封里，分页走 `pagination.next_cursor`（无 offset，
+ * 传 offset 会 400）；字段为 snake_case；排行榜用 time_period=day|week；
+ * 已平仓仓位走 /v2/positions?status=CLOSED（realized_pnl 字段）。
  */
 const axios = require('axios');
 const categories = require('./categories');
 const { inferSubMarketAndAttribution } = require('./subMarketMapping');
 
 const POLYMARKET_PROFILE_BASE = 'https://polymarket.com/profile';
-const POLYMARKET_LEADERBOARD_API = 'https://data-api.polymarket.com/v1/leaderboard';
-const POLYMARKET_TRADES_API = 'https://data-api.polymarket.com/trades';
-const POLYMARKET_CLOSED_POSITIONS_API = 'https://data-api.polymarket.com/closed-positions';
-const POLYMARKET_VALUE_API = 'https://data-api.polymarket.com/value';
+const POLYMARKET_LEADERBOARD_API = 'https://data-api.polymarket.com/v2/leaderboard';
+const POLYMARKET_TRADES_API = 'https://data-api.polymarket.com/v2/trades';
+const POLYMARKET_CLOSED_POSITIONS_API = 'https://data-api.polymarket.com/v2/positions';
+const POLYMARKET_VALUE_API = 'https://data-api.polymarket.com/v2/value';
 
 const AXIOS_OPTS = { timeout: 12000, headers: { 'User-Agent': 'PolyHubPro/1.0 (https://polyhub.pro)' } };
+
+/** v2 统一信封：payload 在 `data` 里；分页另附 `pagination.next_cursor`（null 即末页） */
+function unwrapPage(res) {
+  const body = res && res.data ? res.data : {};
+  const rows = Array.isArray(body.data) ? body.data : [];
+  const next =
+    body.pagination && body.pagination.next_cursor ? body.pagination.next_cursor : null;
+  return { rows, next };
+}
 
 /** 大户判定阈值：单笔成交金额 ≥ 此值（USD）视为大户 */
 const WHALE_SINGLE_TRADE_USD = 1000;
@@ -152,13 +164,33 @@ function parseTradePrice(t) {
   return null;
 }
 
+/** v2 成交行 → 推断逻辑用的字段形状（与 v1 行兼容）。
+ * 注意 v2 的 `name` 是钱包的展示名（不是市场名），不能进关键词匹配，
+ * 故不带过来；`size` 与 v1 一样是份额数，USD 金额 = size × price；
+ * `timestamp` 为 epoch 秒，下游按 <1e12 判秒/毫秒换算。 */
+function normalizeTradeV2(t) {
+  if (!t) return t;
+  return {
+    title: t.title || '',
+    eventSlug: t.event_slug || '',
+    slug: t.slug || '',
+    outcome: t.outcome || '',
+    price: t.price,
+    size: t.size,
+    timestamp: t.timestamp,
+    asset: t.token_id || null,
+    condition: t.condition_id || null,
+    side: t.side || null,
+  };
+}
+
 async function fetchTradesForUser(addr, limit = TRADES_FOR_INFERENCE_LIMIT) {
   try {
     const res = await axios.get(POLYMARKET_TRADES_API, {
       params: { user: addr, limit },
       ...AXIOS_OPTS,
     });
-    const list = Array.isArray(res.data) ? res.data : [];
+    const list = unwrapPage(res).rows.map(normalizeTradeV2);
     let t = null;
     let priceNum = null;
     for (let i = 0; i < list.length; i++) {
@@ -180,7 +212,7 @@ async function fetchTradesForUser(addr, limit = TRADES_FOR_INFERENCE_LIMIT) {
     let lastTradeAmountUsd = null;
     let lastTradeTokenId = null;
     if (t) {
-      const title = t.title || t.name || t.outcome || '—';
+      const title = t.title || t.slug || t.outcome || '—';
       const price = priceNum != null && priceNum > 0 ? priceNum.toFixed(2) : '—';
       const sizeNum = t.size != null ? Number(t.size) : null;
       if (sizeNum != null && !Number.isNaN(sizeNum) && priceNum != null && priceNum > 0) {
@@ -255,34 +287,34 @@ async function fetchBooksDepth(tokenIds) {
   return map;
 }
 
-/** 拉取某用户持仓总价值（USD），用于大户判定 */
+/** 拉取某用户持仓总价值（USD），用于大户判定（v2：{ data: { proxy_wallet, value } }） */
 async function fetchUserValue(addr) {
   try {
     const res = await axios.get(POLYMARKET_VALUE_API, {
       params: { user: addr },
       ...AXIOS_OPTS,
     });
-    const data = res.data;
+    const data = res && res.data ? res.data.data : null;
     if (data && typeof data.value === 'number' && !Number.isNaN(data.value)) return { value: data.value };
-    if (Array.isArray(data) && data[0] && typeof data[0].value === 'number') return { value: data[0].value };
     return { value: null };
   } catch (_) {
     return { value: null };
   }
 }
 
-/** 拉取某用户已平仓仓位并计算胜率（赢 = realizedPnl > 0，基于最近 50 笔），同时返回已平仓笔数供归因证据使用 */
+/** 拉取某用户已平仓仓位并计算胜率（赢 = realized_pnl > 0，基于最近 50 笔），同时返回已平仓笔数供归因证据使用
+ * v2：/v2/positions?status=CLOSED&sort_by=TIMESTAMP&sort_direction=DESC，行字段 realized_pnl（USDC） */
 async function fetchWinRateForUser(addr) {
   try {
     const res = await axios.get(POLYMARKET_CLOSED_POSITIONS_API, {
-      params: { user: addr, limit: 50, sortBy: 'TIMESTAMP', sortDirection: 'DESC' },
+      params: { user: addr, status: 'CLOSED', sort_by: 'TIMESTAMP', sort_direction: 'DESC', limit: 50 },
       ...AXIOS_OPTS,
     });
-    const list = Array.isArray(res.data) ? res.data : [];
+    const list = unwrapPage(res).rows;
     if (list.length === 0) return { winRate: null, closedCount: 0 };
     let wins = 0;
     for (const p of list) {
-      const pnl = p.realizedPnl != null ? Number(p.realizedPnl) : NaN;
+      const pnl = p.realized_pnl != null ? Number(p.realized_pnl) : (p.realizedPnl != null ? Number(p.realizedPnl) : NaN);
       if (!Number.isNaN(pnl) && pnl > 0) wins += 1;
     }
     const total = list.length;
@@ -307,13 +339,13 @@ async function runInBatches(items, batchSize, fn) {
 const LEADERBOARD_PAGE_SIZE = 50;
 const LEADERBOARD_TARGET_COUNT = 100;
 
-/** 合并多页排行榜结果，按 proxyWallet 去重取前 N 个 */
+/** 合并多页排行榜结果，按 user_id 去重取前 N 个（v2 行字段 user_id；兼容旧字段名） */
 function mergeLeaderboardPages(pages, maxCount) {
   const seen = new Set();
   const out = [];
   const flat = (Array.isArray(pages) ? pages : [pages]).flat();
   for (const item of flat) {
-    const raw = item.proxyWallet ?? item.wallet ?? item.address;
+    const raw = item.user_id ?? item.proxy_wallet ?? item.proxyWallet ?? item.wallet ?? item.address;
     const a = raw && String(raw).trim() ? String(raw).trim().toLowerCase() : null;
     if (!a || !a.startsWith('0x') || a.length !== 42 || seen.has(a)) continue;
     seen.add(a);
@@ -323,17 +355,28 @@ function mergeLeaderboardPages(pages, maxCount) {
   return out;
 }
 
-/** 拉取某分类排行榜多页直到凑满 target 个（API 单页最多 50） */
+/** 拉取某分类排行榜多页直到凑满 target 个（v2：cursor 分页，limit 50/页；
+ * time_period 取 day|week；cursor 为不透明字符串，跟随 pagination.next_cursor） */
 async function fetchLeaderboardPages(apiCategory, timePeriod, target) {
   const pages = [];
-  for (let offset = 0; pages.length < target && offset < 500; offset += LEADERBOARD_PAGE_SIZE) {
-    const url = `${POLYMARKET_LEADERBOARD_API}?category=${apiCategory}&timePeriod=${timePeriod}&orderBy=PNL&limit=${LEADERBOARD_PAGE_SIZE}&offset=${offset}`;
+  let cursor = null;
+  let guard = 0;
+  while (pages.length < target && guard < 10) {
+    guard += 1;
+    const params = {
+      category: apiCategory,
+      time_period: timePeriod,
+      sort_by: 'PNL',
+      limit: Math.min(LEADERBOARD_PAGE_SIZE, target - pages.length),
+    };
+    if (cursor) params.cursor = cursor;
     try {
-      const res = await axios.get(url, AXIOS_OPTS);
-      const list = Array.isArray(res.data) ? res.data : [];
-      if (list.length === 0) break;
-      pages.push(...list);
-      if (list.length < LEADERBOARD_PAGE_SIZE) break;
+      const res = await axios.get(POLYMARKET_LEADERBOARD_API, { params, ...AXIOS_OPTS });
+      const { rows, next } = unwrapPage(res);
+      if (rows.length === 0) break;
+      pages.push(...rows);
+      cursor = next;
+      if (!cursor) break;
     } catch (_) {
       break;
     }
@@ -361,15 +404,17 @@ function sortByAttributionThen1D(rows, templates) {
 
 /**
  * 从 Polymarket 官方 API 拉取排行榜（真实钱包地址 + 真实 PnL/排名）
- * 并合并：1D 收益（DAY 排行榜）、最近成交（trades API）、胜率（closed-positions）
+ * 并合并：1D 收益（time_period=day 榜）、最近成交（/v2/trades）、胜率（/v2/positions?status=CLOSED）
  * 每类扩充至 100 个地址；不足时用 OVERALL 补齐；按归因分组，组内按 1D 降序
+ * 注意：v2 有限窗口的 pnl 是按市价折算的权益变动净额（realized + mark moves），
+ * 与 v1 的纯 realized 口径略有不同；`all` 窗口才是 realized-only 全周期账本。
  */
 async function fetchPolymarketLeaderboard(categoryId, limit = LEADERBOARD_TARGET_COUNT) {
   const apiCategory = CATEGORY_TO_API[categoryId] || 'OVERALL';
 
-  let weekData = await fetchLeaderboardPages(apiCategory, 'WEEK', limit);
+  let weekData = await fetchLeaderboardPages(apiCategory, 'week', limit);
   if (weekData.length < limit && apiCategory !== 'OVERALL') {
-    const overallWeek = await fetchLeaderboardPages('OVERALL', 'WEEK', limit);
+    const overallWeek = await fetchLeaderboardPages('OVERALL', 'week', limit);
     weekData = mergeLeaderboardPages([weekData, overallWeek], limit);
   }
 
@@ -377,10 +422,10 @@ async function fetchPolymarketLeaderboard(categoryId, limit = LEADERBOARD_TARGET
 
   const pnl1dByAddr = Object.create(null);
   try {
-    const dayCategory = await fetchLeaderboardPages(apiCategory, 'DAY', limit);
-    const dayOverall = await fetchLeaderboardPages('OVERALL', 'DAY', 150);
+    const dayCategory = await fetchLeaderboardPages(apiCategory, 'day', limit);
+    const dayOverall = await fetchLeaderboardPages('OVERALL', 'day', 150);
     [...dayCategory, ...dayOverall].forEach((item) => {
-      const raw = item.proxyWallet ?? item.wallet ?? item.address;
+      const raw = item.user_id ?? item.proxy_wallet ?? item.proxyWallet ?? item.wallet ?? item.address;
       const a = raw && String(raw).trim() ? String(raw).trim().toLowerCase() : null;
       if (a && a.startsWith('0x') && a.length === 42 && item.pnl != null) pnl1dByAddr[a] = Number(item.pnl);
     });
@@ -389,14 +434,14 @@ async function fetchPolymarketLeaderboard(categoryId, limit = LEADERBOARD_TARGET
   const subMarkets = categories.getSubMarketLabels(categoryId);
   const templates = categories.getAttributionTemplates(categoryId);
   const rows = weekData.map((item, i) => {
-    const rawAddr = item.proxyWallet ?? item.wallet ?? item.address ?? item.proxy;
+    const rawAddr = item.user_id ?? item.proxy_wallet ?? item.wallet ?? item.address ?? item.proxy;
     const addr = rawAddr && String(rawAddr).trim() ? String(rawAddr).trim().toLowerCase() : null;
     if (!addr || !addr.startsWith('0x') || addr.length !== 42) return null;
     const attributionIndex = i % templates.length;
     return {
       account: addr,
       proxyAddress: addr,
-      username: item.userName,
+      username: item.user_name ?? item.userName,
       subMarket: subMarkets[i % subMarkets.length],
       pnl1d: pnl1dByAddr[addr] != null ? pnl1dByAddr[addr] : null,
       pnl7d: item.pnl != null ? Number(item.pnl) : null,
